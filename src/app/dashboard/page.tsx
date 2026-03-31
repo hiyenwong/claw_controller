@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Header } from '@/components/layout/header'
 import { MetricsBar } from '@/components/layout/footer'
 import { Panel } from '@/components/ui'
 import { SessionList } from '@/components/dashboard/session-list'
 import { TerminalFeed } from '@/components/dashboard/terminal-feed'
-import { useSessionStore } from '@/lib/store'
+import { useSessionStore, useGraphStore } from '@/lib/store'
 import type { GraphData, SessionListResponse } from '@/types'
 
 const KnowledgeGraph3D = dynamic(
@@ -27,6 +27,8 @@ function GraphLoader() {
 
 export default function DashboardPage() {
   const { sessions, setSessions, metrics, updateMetrics } = useSessionStore()
+  const { graphData, setGraphData } = useGraphStore()
+  const [graphReady, setGraphReady] = useState(false)
 
   const fetchSessions = useCallback(async () => {
     try {
@@ -42,15 +44,16 @@ export default function DashboardPage() {
     try {
       const res = await fetch('/api/knowledge/graph?limit=100')
       const data: GraphData = await res.json()
+      setGraphData(data)
       updateMetrics({
         totalNodes: data.nodes.length,
         totalEdges: data.edges.length,
       })
-      return data
+      setGraphReady(true)
     } catch {
-      return { nodes: [], edges: [] }
+      setGraphReady(true)
     }
-  }, [updateMetrics])
+  }, [setGraphData, updateMetrics])
 
   useEffect(() => {
     fetchSessions()
@@ -85,9 +88,8 @@ export default function DashboardPage() {
               </div>
             </Panel>
           </div>
-          <KnowledgeGraph3D
-            graphData={mockGraphData}
-          />
+          {graphReady && <KnowledgeGraph3D graphData={graphData} />}
+          {!graphReady && <GraphLoader />}
         </section>
       </main>
       <MetricsBar
@@ -97,43 +99,4 @@ export default function DashboardPage() {
       />
     </div>
   )
-}
-
-// Temporary mock data until graph API is fully connected
-const mockGraphData: GraphData = {
-  nodes: [
-    { id: 'n1', label: 'Machine Learning', type: 'concept', x: 0, y: 2, z: 0, metadata: { importance: 1 } },
-    { id: 'n2', label: 'Neural Networks', type: 'concept', x: -3, y: 1, z: 1, metadata: { importance: 0.9 } },
-    { id: 'n3', label: 'Transformers', type: 'entity', x: 3, y: 1, z: -1, metadata: { importance: 0.95 } },
-    { id: 'n4', label: 'RAG', type: 'topic', x: -2, y: -2, z: 2, metadata: { importance: 0.8 } },
-    { id: 'n5', label: 'Vector DB', type: 'entity', x: 2, y: -2, z: -2, metadata: { importance: 0.75 } },
-    { id: 'n6', label: 'Prompt Eng', type: 'topic', x: 4, y: 3, z: 1, metadata: { importance: 0.7 } },
-    { id: 'n7', label: 'RLHF', type: 'concept', x: -4, y: 3, z: -1, metadata: { importance: 0.65 } },
-    { id: 'n8', label: 'Knowledge Graph', type: 'entity', x: 0, y: -4, z: 0, metadata: { importance: 0.85 } },
-    { id: 'n9', label: 'Fine-tuning', type: 'topic', x: 5, y: -1, z: 2, metadata: { importance: 0.6 } },
-    { id: 'n10', label: 'Embeddings', type: 'concept', x: -1, y: 4, z: -2, metadata: { importance: 0.8 } },
-    { id: 'n11', label: 'Multi-Agent', type: 'topic', x: -3, y: -3, z: -1, metadata: { importance: 0.7 } },
-    { id: 'n12', label: 'Code Gen', type: 'entity', x: 3, y: -3, z: 3, metadata: { importance: 0.75 } },
-    { id: 'n13', label: 'Attention', type: 'concept', x: 2, y: 4, z: -1, metadata: { importance: 0.9 } },
-    { id: 'n14', label: 'Constitutional AI', type: 'document', x: -5, y: 0, z: 1, metadata: { importance: 0.55 } },
-    { id: 'n15', label: 'Chain-of-Thought', type: 'topic', x: 4, y: -4, z: -1, metadata: { importance: 0.7 } },
-  ],
-  edges: [
-    { source: 'n1', target: 'n2', weight: 0.9, relation: 'includes' },
-    { source: 'n1', target: 'n3', weight: 0.95, relation: 'includes' },
-    { source: 'n2', target: 'n3', weight: 0.8, relation: 'evolved_to' },
-    { source: 'n3', target: 'n6', weight: 0.7, relation: 'uses' },
-    { source: 'n4', target: 'n5', weight: 0.85, relation: 'requires' },
-    { source: 'n4', target: 'n8', weight: 0.6, relation: 'related' },
-    { source: 'n5', target: 'n10', weight: 0.9, relation: 'stores' },
-    { source: 'n1', target: 'n7', weight: 0.75, relation: 'trained_by' },
-    { source: 'n7', target: 'n14', weight: 0.7, relation: 'related' },
-    { source: 'n3', target: 'n13', weight: 0.95, relation: 'uses' },
-    { source: 'n6', target: 'n15', weight: 0.8, relation: 'technique' },
-    { source: 'n11', target: 'n12', weight: 0.65, relation: 'enables' },
-    { source: 'n1', target: 'n9', weight: 0.7, relation: 'method' },
-    { source: 'n10', target: 'n3', weight: 0.85, relation: 'input_to' },
-    { source: 'n4', target: 'n1', weight: 0.6, relation: 'augments' },
-    { source: 'n2', target: 'n7', weight: 0.7, relation: 'technique' },
-  ],
 }
