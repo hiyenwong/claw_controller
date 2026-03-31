@@ -14,8 +14,12 @@ const nodeColors: Record<KnowledgeNode['type'], string> = {
   topic: '#ffaa00',
 }
 
-// Physics simulation for force-directed layout
-function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
+// Physics simulation for force-directed layout — must live inside <Canvas>
+function ForceSimulation({ nodes, edges, children }: {
+  nodes: KnowledgeNode[]
+  edges: GraphData['edges']
+  children: React.ReactNode
+}) {
   const positionsRef = useRef<Float32Array>(new Float32Array(nodes.length * 3))
   const velocitiesRef = useRef<Float32Array>(new Float32Array(nodes.length * 3))
 
@@ -35,7 +39,6 @@ function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
     })
   }, [nodes])
 
-  // Run physics step
   useFrame(() => {
     const pos = positionsRef.current
     const vel = velocitiesRef.current
@@ -44,14 +47,12 @@ function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
     const attraction = 0.01
     const centerForce = 0.005
 
-    // Reset forces
     for (let i = 0; i < nodes.length; i++) {
       vel[i * 3] *= damping
       vel[i * 3 + 1] *= damping
       vel[i * 3 + 2] *= damping
     }
 
-    // Repulsion between all nodes
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const dx = pos[j * 3] - pos[i * 3]
@@ -70,7 +71,6 @@ function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
       }
     }
 
-    // Attraction along edges
     for (const edge of edges) {
       const si = nodeMap.get(edge.source)
       const ti = nodeMap.get(edge.target)
@@ -89,14 +89,12 @@ function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
       vel[ti * 3 + 2] -= dz * force
     }
 
-    // Center gravity
     for (let i = 0; i < nodes.length; i++) {
       vel[i * 3] -= pos[i * 3] * centerForce
       vel[i * 3 + 1] -= pos[i * 3 + 1] * centerForce
       vel[i * 3 + 2] -= pos[i * 3 + 2] * centerForce
     }
 
-    // Apply velocity
     for (let i = 0; i < nodes.length; i++) {
       pos[i * 3] += vel[i * 3]
       pos[i * 3 + 1] += vel[i * 3 + 1]
@@ -104,7 +102,17 @@ function useForceLayout(nodes: KnowledgeNode[], edges: GraphData['edges']) {
     }
   })
 
-  return positionsRef
+  return (
+    <group>
+      <Nodes nodes={nodes} positionsRef={positionsRef} />
+      <Edges edges={edges} nodes={nodes} nodeMap={nodeMap} positionsRef={positionsRef} />
+      {nodes.length <= 30 && (
+        <NodeLabels nodes={nodes} positionsRef={positionsRef} />
+      )}
+      <GridFloor />
+      {children}
+    </group>
+  )
 }
 
 function Nodes({ nodes, positionsRef }: {
@@ -278,13 +286,6 @@ function GridFloor() {
 
 export function KnowledgeGraph3D({ graphData }: { graphData: GraphData }) {
   const { nodes, edges } = graphData
-  const positionsRef = useForceLayout(nodes, edges)
-
-  const nodeMap = useMemo(() => {
-    const map = new Map<string, number>()
-    nodes.forEach((n, i) => map.set(n.id, i))
-    return map
-  }, [nodes])
 
   const handleCreated = useCallback((state: { camera: THREE.Camera }) => {
     state.camera.position.set(0, 5, 20)
@@ -304,21 +305,16 @@ export function KnowledgeGraph3D({ graphData }: { graphData: GraphData }) {
       <pointLight position={[10, 10, 10]} intensity={0.5} color="#00ff41" />
       <pointLight position={[-10, -10, -10]} intensity={0.3} color="#00f0ff" />
 
-      <Nodes nodes={nodes} positionsRef={positionsRef} />
-      <Edges edges={edges} nodes={nodes} nodeMap={nodeMap} positionsRef={positionsRef} />
-      {nodes.length <= 30 && (
-        <NodeLabels nodes={nodes} positionsRef={positionsRef} />
-      )}
-      <GridFloor />
-
-      <OrbitControls
-        enableDamping
-        dampingFactor={0.05}
-        rotateSpeed={0.5}
-        zoomSpeed={0.8}
-        minDistance={5}
-        maxDistance={50}
-      />
+      <ForceSimulation nodes={nodes} edges={edges}>
+        <OrbitControls
+          enableDamping
+          dampingFactor={0.05}
+          rotateSpeed={0.5}
+          zoomSpeed={0.8}
+          minDistance={5}
+          maxDistance={50}
+        />
+      </ForceSimulation>
     </Canvas>
   )
 }
