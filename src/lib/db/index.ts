@@ -1,1 +1,1 @@
-export { fetchGraphData, fetchNodes, searchNodes, isDbAvailable } from './knowledge'
+export { fetchGraphData, fetchNodes, searchNodes, fetchGraphStats, isDbAvailable } from './knowledge'
